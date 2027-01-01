@@ -50,7 +50,7 @@ public class Momodrek001 extends Plugin {
             "Licensed under the GNU GPL v3.0";
 
     String uuid003;
-
+    Tomodrek.msuiAdminSystem msuiAmenu;
 
     int playerMenuId;
     int dopMenuId;
@@ -78,7 +78,8 @@ int menuId2;
 
     @Override
   public void init() {
-
+    msuiAmenu = new msuiAdminSystem(this);
+    msuiAmenu.init();
 Events.on(EventType.WorldLoadEvent.class, event -> {
 
     Timer.schedule(() -> {
@@ -577,7 +578,8 @@ if(selection == 6) {
 
         });
         handler.<Player>register("amenu", "Для администрации", (args, player) -> {
-            if (LoadJSONConfig.isModer(player.uuid(), player)) {
+            msuiAmenu.show(player); return;
+            /*if (LoadJSONConfig.isModer(player.uuid(), player)) {
 
 
 Tomodrek.LoadJSONConfig.loadConfig();
@@ -598,7 +600,7 @@ Tomodrek.LoadJSONConfig.loadConfig();
                 };
                 Call.menu(player.con, playerMenuId, "Разделы", "Выберите раздел:", timeOptions);
             }
-
+                    */
         });
         handler.<Player>register("maps", "Карты", (args, player) -> {
 for(mindustry.maps.Map map : Vars.maps.all()) {

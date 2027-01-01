@@ -53,12 +53,7 @@ dependencies {
     implementation 'org.postgresql:postgresql:42.7.4'
 //compileOnly 'https://github.com/Anuken/Mindustry/releases/download/v160/dependencies.jar'
     annotationProcessor "Anuken:jabel:v1.0.0"
-    if (System.getenv("USER").equals("arccpp")) {
 
-            compileOnly files("/mnt/windows/Users/User/Documents/tomorekHoneMint/tomorek/Android/Sdk/sources/android-26/")
-            compileOnly files("file:///mnt/windows/Users/User/Documents/tomorekHoneMint/tomorek/Android/Sdk/platforms/android-26/android.jar")
-
-    }
 }
 configurations.all {
     resolutionStrategy.cacheChangingModulesFor 0, 'seconds'
@@ -123,20 +118,42 @@ tasks.register('deploy', Jar){
     }
 }
 
-def mindustryModsDir = file(System.getProperty("user.home") + "/mindustryServer/config/mods")
-def mindustryModsDir002 = file(System.getProperty("user.home") + "/.local/share/Mindustry/mods")
-// Создаём задачу для копирования JAR-файла
+tasks.register('serverJar', Jar) {
+    archiveFileName = "${project.name}-server.jar"
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
-// Делаем так, чтобы задача копирования запускалась автоматически после сборки
-//jar.finalizedBy copyToMods
-task copyToMods002(type: Copy) {
-    // Задача зависит от сборки JAR, поэтому она выполнится после неё
-    dependsOn jar
-    // Берём только что созданный JAR-файл
-    from jar.archiveFile
-    // Указываем папку назначения
-    into mindustryModsDir002
-    // Переименовываем файл в "имя_проекта.jar" для удобства
-    rename { String fileName -> "${project.name}.jar" }
+    from(sourceSets.main.output)
+
+    from({
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    }
+
+    from(projectDir) {
+        include 'plugin.json'
+    }
 }
-jar.finalizedBy copyToMods002
+def homeDir = System.getProperty("user.home")
+def serverModsDir = file("${homeDir}/mindustryServer/config/mods")
+def clientModsDir = file("${homeDir}/.local/share/Mindustry/mods")
+
+tasks.register('copyToServerMods', Copy) {
+    dependsOn tasks.named('serverJar')
+    from tasks.named('serverJar').flatMap { it.archiveFile }
+    into serverModsDir
+    rename { "${project.name}-server.jar" }
+}
+
+tasks.register('copyToClientMods', Copy) {
+    dependsOn jar
+    from jar.archiveFile
+    into clientModsDir
+    rename { "${project.name}.jar" }
+}
+
+tasks.named('serverJar').configure {
+    finalizedBy tasks.named('copyToServerMods')
+}
+
+jar.finalizedBy tasks.named('copyToClientMods')

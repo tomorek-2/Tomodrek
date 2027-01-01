@@ -1,0 +1,10 @@
+{
+  "name": "TomodrekPlugin",
+  "minGameVersion": 160,
+  "Java": true,
+  "main": "Tomodrek.Momodrek001",
+  "repo": "tomorek-2/Tomodrek",
+  "description": "плагин. Описание статично. Вайбкод в открытую есть.",
+  "author": "Coder: Tomorek"
+
+}
