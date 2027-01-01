@@ -5,21 +5,29 @@ import java.net.*;
 import java.util.HashMap;
 import java.util.jar.*;
 
+import arc.func.Cons2;
 import arc.math.Mathf;
+import arc.struct.ObjectMap;
 import arc.util.*;
 import arc.struct.Seq;
 
 import mindustry.content.Blocks;
 import mindustry.content.Fx;
+import mindustry.content.Items;
 import mindustry.content.Liquids;
 import mindustry.content.Planets;
 import mindustry.content.UnitTypes;
 import mindustry.core.GameState;
+import mindustry.core.Version;
 import mindustry.editor.MapResizeDialog;
 import mindustry.entities.units.BuildPlan;
 import mindustry.entities.units.StatusEntry;
 import mindustry.gen.*;
 import mindustry.mod.Mod;
+import mindustry.net.Administration;
+import mindustry.net.NetConnection;
+import mindustry.net.Packets;
+import mindustry.net.SteamAdmin;
 import mindustry.type.Category;
 import mindustry.type.Planet;
 import mindustry.type.StatusEffect;
@@ -76,17 +84,124 @@ public class Modomodrek extends Mod {
     Timer.Task task;
     public Tomodrek.VoiceChat001 voice;
     public Tomodrek.VoiceChat001 voiceAndroid;
-
+    static public String[] dialogLLM = new String[100];
+static public int dialogLLMSize = 0;
+// Глобальные переменные для непрерывного движения юнита
+    public static boolean isMovingToTarget = false;
+    public static float targetWorldX = 0f;
+    public static float targetWorldY = 0f;
+    public static boolean isAiBusy = false;
     @Override
     public void loadContent() {
-       // Tomodrek.TomodrekBlocks.load();
+       //TomodrekBlocks.load();
+
     }
+
 
     @Override
     public void init() {
+    Events.on(ConnectPacketEvent.class, event -> {
+    var connection = event.connection;
+    var packet = event.packet;
+
+    Log.info("ConnectPacket от @: name=@, uuid=@, version=@",
+        connection.address, packet.name, packet.uuid);
+});
+        arc.Events.on(mindustry.net.Packets.ConnectPacket.class, (var packet) -> {
+          arc.util.Log.info("Кто то отправил пакет соединения");
+        });
         // 1. Инициализация подсистемы Momodrek003 (Серверная часть)
         Tomodrek.Momodrek003.init();
-        
+       //  arc.Events.on(EventType.PlayerChatEvent.class, event -> {
+
+    arc.Events.on(EventType.PlayerChatEvent.class, event -> {
+
+    if (event.message.startsWith("[AI]")) return;
+    if (!event.message.startsWith("qwen")) return;
+
+    int silicon = 0;
+    String unitName = "null";
+
+    if (event.player.unit() != null) {
+        unitName = event.player.unit().type.name;
+        if (event.player.unit().core() != null) {
+            silicon = event.player.unit().core().items.get(mindustry.content.Items.silicon);
+        }
+    }
+
+    var tile = mindustry.Vars.world.tileWorld(event.player.x, event.player.y);
+    String blockName = (tile != null && tile.block() != null) ? tile.block().localizedName : "air";
+
+    // 1. Формируем системную инструкцию
+    String systemPrompt = "Ты находишься в чате Mindustry. Я, " + mindustry.Vars.player.name
+            + " дал тебе доступ к чату. Отвечай кратко, до 100 символов. Версия Mindustry: 160. Локализация: " + Vars.player.locale;
+
+    String contextInfo = " [Контекст: x:" + (int)event.player.x / 8+ " y:" + (int)event.player.y / 8
+            + " Юнит: " + unitName
+            + " Блок под юнитом игрока: " + blockName
+            + " Имя игрока:" + event.player.name
+            + " Кремний: " + silicon + "]";
+
+    // 2. Строка сообщения от пользователя
+    String userMessageBlock = "<|im_start|>user\n" + event.message + contextInfo + "<|im_end|>\n";
+if(dialogLLM == null) dialogLLM = new String[100];
+    // 3. Запись сообщения в массив dialogLLM (кольцевая очистка при 100 элементах)
+    if (dialogLLMSize >= 100) {
+        dialogLLMSize = 0;
+      dialogLLM = null;
+    }
+    dialogLLM[dialogLLMSize] = userMessageBlock;
+    dialogLLMSize++;
+
+    // 4. Сборка полного промпта со всей историей из массива dialogLLM
+    StringBuilder fullPrompt = new StringBuilder();
+    fullPrompt.append("<|im_start|>system\n").append(systemPrompt).append("<|im_end|>\n");
+
+    for (int i = 0; i < dialogLLMSize; i++) {
+        if (dialogLLM[i] != null) {
+            fullPrompt.append(dialogLLM[i]);
+        }
+    }
+
+    fullPrompt.append("<|im_start|>assistant\n");
+
+    // 5. Формируем ЕДИНСТВЕННЫЙ валидный JSON-объект
+    arc.util.serialization.Jval jsonPayload = arc.util.serialization.Jval.newObject();
+    jsonPayload.put("prompt", fullPrompt.toString());
+    jsonPayload.put("n_predict", 50);
+    jsonPayload.put("temperature", 0.7);
+
+    // 6. Отправка на сервер llama.cpp
+    arc.util.Http.post("http://127.0.0.1:8080/completion")
+            .content(jsonPayload.toString()) // Передаем результат Jval, а не сцепку jsonPayload в цикле
+            .header("Content-Type", "application/json")
+            .timeout(30000)
+            .error(error -> arc.util.Log.err("LLM Http Error", error))
+            .submit(httpResponse -> {
+                try {
+                    String rawJson = httpResponse.getResultAsString();
+                    var json = new arc.util.serialization.JsonReader().parse(rawJson);
+                    String aiAnswer = json.getString("content", "").trim();
+
+                    if (!aiAnswer.isEmpty()) {
+                        // Сохраняем ответ ИИ в массив dialogLLM
+                        String assistantMessageBlock = "<|im_start|>assistant\n" + aiAnswer + "<|im_end|>\n";
+
+                        if (dialogLLMSize < 100) {
+                            dialogLLM[dialogLLMSize] = assistantMessageBlock;
+                            dialogLLMSize++;
+                        }
+
+                        // Отправляем ответ в игровой чат
+                        arc.Core.app.post(() -> {
+                            mindustry.gen.Call.sendChatMessage("[AI] " + aiAnswer);
+                        });
+                    }
+                } catch (Exception e) {
+                    arc.util.Log.err("Failed to parse LLM response", e);
+                }
+            });
+});
         // 2. Инициализация ГЧ в зависимости от платформы
         if (Core.app.isAndroid()) {
            voiceAndroid = new Tomodrek.VoiceChat001();
@@ -98,6 +213,7 @@ public class Modomodrek extends Mod {
         arc.Events.on(EventType.WorldLoadEvent.class, event -> {
         });
         arc.Events.on(mindustry.game.EventType.ClientLoadEvent.class, event -> {
+
             try {
                 if (mindustry.Vars.ui != null && mindustry.Vars.ui.editor != null) {
                     java.lang.reflect.Field dialogField = mindustry.editor.MapEditorDialog.class.getDeclaredField("resizeDialog");
@@ -106,7 +222,7 @@ public class Modomodrek extends Mod {
                         mindustry.Vars.editor.resize(width, height, shiftX, shiftY);
                     });
                     dialogField.set(mindustry.Vars.ui.editor, myCustomDialog);
-                    arc.util.Log.info("[Tomodrek] resizeDialog взломан!");
+                   // arc.util.Log.info("[Tomodrek] resizeDialog взломан!");
                 }
             } catch (Exception e) {
                 arc.util.Log.err("[Tomodrek] Ошибка рефлексии: " + e.getMessage());
@@ -147,6 +263,7 @@ public class Modomodrek extends Mod {
                             if (voice.start()) {
                                 Vars.ui.hudfrag.showToast("Микрофон ВКЛ");
                             }
+
                         }
                     } else {
                         if (voiceAndroid.recording) {
@@ -215,14 +332,7 @@ public class Modomodrek extends Mod {
 Call.sendChatMessage("/shop");
                 Call.sendChatMessage("/amenu");
             }
-            if (Core.input.keyTap(KeyCode.plus)) {
-                task = Timer.schedule(() -> {
-                    Vars.player.team(Team.get(Vars.player.team().id + 1));
-                }, 0f, 0.01f);
-                Timer.schedule(() -> {
-                    if (task != null) task.cancel();
-                }, 10f);
-            }
+
 
             if (Core.input.keyTap(KeyCode.f10)) {
 
@@ -281,4 +391,6 @@ Call.sendChatMessage("/shop");
             }
         }
     }
+
 }
+

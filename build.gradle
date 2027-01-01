@@ -10,7 +10,7 @@ repositories{
 
     ivy{
         url 'https://github.com/'
-        patternLayout{artifact '/[organisation]/[module]/releases/download/[revision]/Mindustry-BE-Desktop-27630.jar'}
+        patternLayout{artifact '/[organisation]/[module]/releases/download/[revision]/dependencies.jar'}
         metadataSources{ artifact() }
     }
 
@@ -49,15 +49,15 @@ allprojects{
 }
 dependencies {
     // Основная библиотека Mindustry
-    compileOnly "Anuken:MindustryBuilds:27630"
+    compileOnly "Anuken:Mindustry:v160"
     implementation 'org.postgresql:postgresql:42.7.4'
-
+//compileOnly 'https://github.com/Anuken/Mindustry/releases/download/v160/dependencies.jar'
     annotationProcessor "Anuken:jabel:v1.0.0"
-    if(System.getenv("USER").equals("tomorek")) {
+    if (System.getenv("USER").equals("arccpp")) {
 
+            compileOnly files("/mnt/windows/Users/User/Documents/tomorekHoneMint/tomorek/Android/Sdk/sources/android-26/")
+            compileOnly files("file:///mnt/windows/Users/User/Documents/tomorekHoneMint/tomorek/Android/Sdk/platforms/android-26/android.jar")
 
-        compileOnly files("/home/tomorek/Android/Sdk/sources/android-26/")
-        compileOnly files("/home/tomorek/Android/Sdk/platforms/android-26/android.jar")
     }
 }
 configurations.all {
@@ -123,19 +123,9 @@ tasks.register('deploy', Jar){
     }
 }
 
-//def mindustryModsDir = file(System.getProperty("user.home") + "/AppData/Roaming/Mindustry/mods")
+def mindustryModsDir = file(System.getProperty("user.home") + "/mindustryServer/config/mods")
 def mindustryModsDir002 = file(System.getProperty("user.home") + "/.local/share/Mindustry/mods")
 // Создаём задачу для копирования JAR-файла
-//task copyToMods(type: Copy) {
-// Задача зависит от сборки JAR, поэтому она выполнится после неё
-// dependsOn jar
-// Берём только что созданный JAR-файл
-//  from jar.archiveFile
-// Указываем папку назначения
-//   into mindustryModsDir
-// Переименовываем файл в "имя_проекта.jar" для удобства
-//  rename { String fileName -> "${project.name}.jar" }
-//}
 
 // Делаем так, чтобы задача копирования запускалась автоматически после сборки
 //jar.finalizedBy copyToMods
