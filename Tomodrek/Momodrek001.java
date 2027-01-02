@@ -75,31 +75,111 @@ int menuId2;
     String[][] options3;
     String body001;
     String locale; //Локализация. "А ВОТ С HASHMAP БыЛО ПРОИЗВОДИТЕЛЬНЕЙ ЧЕМ С SWITCH". Я забыл что существует вообще bundle
+    private final Timer.Task[] tasks = new Timer.Task[500];
+    private int taskId = 0;
+    public void reloadTasks() {
+        for (int i = 0; i < taskId; i++) {
+            if (tasks[i] != null) {
+                tasks[i].cancel();
+                tasks[i] = null;
+            }
+        }
 
+        taskId = 0;
+        tasks[taskId++] = Timer.schedule(() -> {
+           int rand5 = arc.math.Mathf.random(1, 5);
+//Код, который необходим для агитации.
+           for (Player player : Groups.player) {
+               switch(player.locale()) {
+                   case "ru":
+                       switch (rand5) {
+                           case 1:
+
+
+                               agit = LoadJSONConfig.getConfig("LocalRu1Agit");
+                               break;
+                           case 2:
+
+                               agit = LoadJSONConfig.getConfig("LocalRu2Agit");
+                               break;
+                           case 3:
+
+                               agit = LoadJSONConfig.getConfig("LocalRu3Agit");
+                               break;
+                           case 4:
+
+                               agit = LoadJSONConfig.getConfig("LocalRu4Agit");
+                               break;
+                           case 5:
+
+                               agit = LoadJSONConfig.getConfig("LocalRu5Agit");
+                               break;
+                       }
+                       break;
+                   default:
+                       switch (rand5) {
+                           case 1:
+
+
+                               agit = LoadJSONConfig.getConfig("LocalEn1Agit");
+                               break;
+                           case 2:
+
+                               agit = LoadJSONConfig.getConfig("LocalEn2Agit");
+                               break;
+                           case 3:
+
+                               agit = LoadJSONConfig.getConfig("LocalEn3Agit");
+                               break;
+                           case 4:
+
+                               agit = LoadJSONConfig.getConfig("LocalEn4Agit");
+                               break;
+                           case 5:
+
+                               agit = LoadJSONConfig.getConfig("LocalEn5Agit");
+                               break;
+                       }
+                       break;
+               }
+
+               //player.sendMessage("Есть пожелания к плагину? Напишите через команду /telegram");
+               player.sendMessage(agit);
+           }
+
+       }, 5f, Tomodrek.LoadJSONConfig.getConfigInt("IntervalSendInChatAgit"));
+        tasks[taskId++] = Timer.schedule(() -> {
+                try {
+                    if (
+                            LoadJSONConfig.getConfig("EnableAutoDisableBlocks").equals("true")
+                    ) {
+                        arc.struct.Seq<mindustry.gen.Building> allBuildingsSharded = mindustry.game.Team.sharded.data().buildings;
+
+                        arc.struct.Seq<mindustry.gen.Building> allBuildingsMalis = Team.malis.data().buildings;
+
+
+                        allBuildingsSharded.each(building -> {
+                            building.enabled = false;
+                        });
+                        allBuildingsMalis.each(building -> {
+                            building.enabled = false;
+                        });
+                    }
+                } catch (Exception e) {
+                    //Игнорирование.
+                }
+        }, 21f, LoadJSONConfig.getConfigInt("IntervalEnabledOffAllBlocksMalis"));
+        tasks[taskId++] = Timer.schedule(() -> {
+           LoadJSONConfig.SaveShadowBansList();
+        }, 5f, 960f);
+
+   }
     @Override
   public void init() {
     msuiAmenu = new msuiAdminSystem(this);
     msuiAmenu.init();
 Events.on(EventType.WorldLoadEvent.class, event -> {
 
-    Timer.schedule(() -> {
-
-        if(
-                LoadJSONConfig.getConfig("EnableAutoDisableBlocks").equals("true")
-        ) {
-            arc.struct.Seq<mindustry.gen.Building> allBuildingsSharded = mindustry.game.Team.sharded.data().buildings;
-
-            arc.struct.Seq<mindustry.gen.Building> allBuildingsMalis = Team.malis.data().buildings;
-
-
-            allBuildingsSharded.each(building -> {
-                building.enabled = false;
-            });
-            allBuildingsMalis.each(building -> {
-                building.enabled = false;
-            });
-        }
-    }, 2f, LoadJSONConfig.getConfigInt("IntervalEnabledOffAllBlocksMalis"));
 });
 
       //Vars.netServer.admins.addActionFilter((player, s2, s3, s4) -> {
@@ -111,7 +191,7 @@ Events.on(EventType.PlayerJoin.class, event -> {
     //   event.player.team(Team.derelict);
  //   }
 
-    event.player.name = "<"+LoadJSONConfig.getLevel(event.player.uuid(), event.player)+">"+event.player.name;
+    event.player.name = "<"+LoadJSONConfig.getLevel(event.player.uuid(), event.player)+">" +  (LoadJSONConfig.DataStorePrefix.containsKey(event.player.uuid()) ? ("[" + LoadJSONConfig.DataStorePrefix.get(event.player.uuid()) + "]") : ("")) + "[white]" +  event.player.name;
 });
 
 //Счётчик вышедших игроков
@@ -245,304 +325,6 @@ if(player.locale.equals("ru")) {
            }
 
         });
-kickCurrentMenuId = Menus.registerMenu((player, selection) -> {
-    if(LoadJSONConfig.isModer(player.uuid(), player)) {
-        switch (selection) {
-            case 0:
-            case 1:
-
-                AdminData tmpData = new AdminData();
-
-    var  playerData =       DataAmenu.getOrDefault(player.uuid(), tmpData);
-    if(playerData == null) {playerData = tmpData;
-
-    }
-    playerData.listnamesPlayers.clear();
-                playerData.listUuidsPlayers.clear();
-                for (Player player002 : Groups.player) {
-                    playerData.listnamesPlayers.add(new String[]{player002.name, " ", "", player002.uuid()});
-                    playerData.listUuidsPlayers.add(player002.uuid());
-                }
-
-                String[][] options002 = new String[playerData.listnamesPlayers.size][1];
-                for (int i = 0; i < playerData.listnamesPlayers.size; i++) {
-                    options002[i][0] = playerData.listnamesPlayers.get(i)[0];
-                }
-if(!DataAmenu.containsKey(player.uuid())) {
-    DataAmenu.put(player.uuid(), playerData);
-}
-
-                Call.menu(player.con, menuId2, "Текущие игроки", "Choose player", options002);
-
-                break;
-        }
-    }
-});
-      playerMenuId = Menus.registerMenu((player, selection) -> {
-          if(LoadJSONConfig.isModer(player.uuid(), player)) {
-
-          switch (selection) {
-              case 0:
-
-                  if(player.locale.equals("ru")) {
-                    options3 = new String[][]{
-                              {"Выбор всех игроков"},
-                              {"Выбор онлайн игроков"}
-                      };
-                  } else {
-              options3 = new String[][]{
-                              {"Select all players"},
-                              {"Select online players"}
-                      };
-                  }
-                  Call.menu(player.con, kickCurrentMenuId, "", "", options3);
-                  break;
-              case 1:
-                  String[][] options2;
-                  if(player.locale.equals("ru")) {
-                      options2 = new String[][]{
-                              {"Скип карты"},
-                              {"Сохранение данных, не трогайте, пожалейте диск хоста"},
-                              {"for цикл на показ всех блоков"}
-                      };
-                  } else {
-                      options2 = new String[][]{
-                              {"Skip Map"},
-                              {"Save Data (Don't touch, spare the host's disk)"},
-                              {"for loop to show all blocks"}
-                      };
-                  }
-                  Call.menu(player.con, dopMenuId, "Выбор действия", "", options2);
-                  break;
-              case 2:
-
-                  String[][] options4;
-
-                  // Безопасная проверка локали (защита от NullPointerException, если locale == null)
-                  if(player.locale != null && player.locale.equals("ru")) {
-                      body001 = "Статистика";
-                      options4 = new String[][]{
-                              {"Игроков зашло: " + online001},
-                              {"Игроков вышло: " + online002},
-                              {"Блоков построено: " + online003},
-                              {"Юнитов захвачено игроками: " + online004},
-                              {"Сообщений написали игроки в чате: " + online005},
-                              {"ОЗУ" + Runtime.getRuntime().totalMemory() / 1024 / 1024 + " МБ"},
-                              {"Пинг до 8.8.8.8:"}
-                      };
-                  } else {
-                      body001 = "Statistics";
-                      options4 = new String[][]{
-                              {"Players joined: " + online001},
-                              {"Players left: " + online002},
-                              {"Blocks built: " + online003},
-                              {"Units controlled: " + online004},
-                              {"Messages sent: " + online005},
-                              {"RAM" + Runtime.getRuntime().totalMemory() / 1024 / 1024 + " MB"}
-                      };
-                  }
-                  Call.menu(player.con, dopMenuId001, body001, "", options4);
-              default:
-                  return;
-          }
-          }
-              });
-
-        dopMenuId001 = Menus.registerMenu((player, selection) -> {
-if(selection == 6) {
-    Http.get("http://google.com", response -> {
-        int code = response.getStatus().code;
-
-
-        String[][] options4 = new String[][]{
-                {"Статус Google: " + code},
-        };
-
-        Call.menu(player.con, dopMenuId002, "Statistics", "", options4);
-    });
-
-
-
-}
-
-        });
-
-        dopMenuId002 = Menus.registerMenu((player, selection) -> {
-
-        });
-
-      kickMenuId2 = Menus.registerMenu((player, selection) -> {
-          if(LoadJSONConfig.isModer(player.uuid(), player)) {
-              var  playerData =        DataAmenu.getOrDefault(player.uuid(), null);
-              if(playerData == null) {
-                 return;
-
-              }
-          if (playerData.targetUuid == null) return;
-
-          Player target1 = Groups.player.find(p -> p.uuid().equals(playerData.targetUuid));
-          long duration = 0;
-          String reason = "";
-
-          Administration.PlayerInfo info003 = Vars.netServer.admins.getInfo(playerData.targetUuid);
-          switch (selection) {
-              case 0:
-                  duration = 24 * 60 * 60 * 1000;
-                  reason = "1 день";
-
-                  if (target1 != null) {
-                      target1.con.kick("Вы наказаны на " + reason, duration);
-                      Vars.netServer.admins.handleKicked(info003.id, info003.lastIP, duration);
-                  } else {
-                      Log.err("Нетц цели для разкика, 329 строка");
-                  }
-
-
-                  break;
-              case 1:
-                  duration = 7 * 24 * 60 * 60 * 1000;
-                  reason = "1 неделя";
-
-                  if (target1 != null) {
-                      target1.con.kick("Вы наказаны на " + reason, duration);
-                      Vars.netServer.admins.handleKicked(info003.id, info003.lastIP, duration);
-                  }
-                  break;
-              case 2:
-                  duration = 30L * 24 * 60 * 60 * 1000;
-                  reason = "1 месяц";
-
-
-                  if (target1 != null) {
-                      Vars.netServer.admins.handleKicked(info003.id, info003.lastIP, duration);
-                      target1.con.kick("Вы наказаны на " + reason, duration);
-
-                  }
-                  break;
-              case 3:
-                  duration = 0;
-                  reason = "навсегда (бан)";
-                  // Administration.PlayerInfo info003 = Vars.netServer.admins.getInfo(uuid001);
-                  uuid003 = player.uuid();
-                  if (LoadJSONConfig.isAdmin(uuid003, player)) {
-                      String uuid0004 = info003.id;
-                      if (target1 != null && info003.banned) {
-                          Vars.netServer.admins.unbanPlayerID(uuid0004);
-                      } else {
-                          Vars.netServer.admins.banPlayerID(uuid0004);
-                          netc = Seq.with(Vars.net.getConnections()).find(con -> con.uuid.equals(playerData.targetUuid));
-                          if (netc == null) {
-
-                          } else {
-                              Call.connect(netc, "127.0.0.1", 6567);
-                          }
-
-                      }
-
-                  }
-
-
-                  break;
-              case 4:
-                  if (target1 != null) {
-                      Vars.netServer.admins.handleKicked(info003.id, info003.lastIP, 0);
-
-                  }
-                  break;
-              case 5:
-                  netc = Seq.with(Vars.net.getConnections()).find(con -> con.uuid.equals(playerData.targetUuid));
-                  if (netc == null) {
-
-                  } else {
-                      Call.connect(netc, "127.0.0.1", 6567);
-                  }
-                  break;
-              case 6:
-                  if (target1.admin()) {
-                      target1.admin = false;
-                  } else {
-                      target1.admin = true;
-                  }
-
-                  break;
-
-              case 7:
-                  LoadJSONConfig.AddPlayerInShadowBan(playerData.targetUuid);
-                  break;
-              case 8:
-                  LoadJSONConfig.AddPlayerInShadowBan(playerData.targetUuid);
-              default:
-                  return;
-
-          }
-          }
-      });
-
-
-
-
-    Timer.schedule(() -> {
-        int rand5 = arc.math.Mathf.random(1, 5);
-//Код, который необходим для агитации.
-      for (Player player : Groups.player) {
-        switch(player.locale()) {
-            case "ru":
-            switch (rand5) {
-                case 1:
-
-
-                    agit = LoadJSONConfig.getConfig("LocalRu1Agit");
-                    break;
-                case 2:
-
-         agit = LoadJSONConfig.getConfig("LocalRu2Agit");
-                    break;
-                case 3:
-
-                    agit = LoadJSONConfig.getConfig("LocalRu3Agit");
-                    break;
-                case 4:
-
-                     agit = LoadJSONConfig.getConfig("LocalRu4Agit");
-                    break;
-                case 5:
-
-                    agit = LoadJSONConfig.getConfig("LocalRu5Agit");
-                    break;
-            }
-            break;
-            default:
-                switch (rand5) {
-                    case 1:
-
-
-                        agit = LoadJSONConfig.getConfig("LocalEn1Agit");
-                        break;
-                    case 2:
-
-                        agit = LoadJSONConfig.getConfig("LocalEn2Agit");
-                        break;
-                    case 3:
-
-                        agit = LoadJSONConfig.getConfig("LocalEn3Agit");
-                        break;
-                    case 4:
-
-                        agit = LoadJSONConfig.getConfig("LocalEn4Agit");
-                        break;
-                    case 5:
-
-                        agit = LoadJSONConfig.getConfig("LocalEn5Agit");
-                        break;
-                }
-                break;
-        }
-
-        //player.sendMessage("Есть пожелания к плагину? Напишите через команду /telegram");
-          player.sendMessage(agit);
-          }
-
-    }, 5f, Tomodrek.LoadJSONConfig.getConfigInt("IntervalSendInChatAgit"));
   }
 
     @Override
@@ -579,28 +361,7 @@ if(selection == 6) {
         });
         handler.<Player>register("amenu", "Для администрации", (args, player) -> {
             msuiAmenu.show(player); return;
-            /*if (LoadJSONConfig.isModer(player.uuid(), player)) {
 
-
-Tomodrek.LoadJSONConfig.loadConfig();
-
-                String Body001;
-                if(player.locale.equals("ru")) {
-                    Body001 = "Статистика";
-                } else {
-                    Body001 = "Statistics";
-                }
-
-                String[][] timeOptions = {
-                        {"Банить/кикать игроков"},
-                        {"Другое"},
-                        {Body001},
-                        {"Не сделано"},
-                        {"Не сделано"}
-                };
-                Call.menu(player.con, playerMenuId, "Разделы", "Выберите раздел:", timeOptions);
-            }
-                    */
         });
         handler.<Player>register("maps", "Карты", (args, player) -> {
 for(mindustry.maps.Map map : Vars.maps.all()) {
@@ -659,6 +420,12 @@ for(mindustry.maps.Map map : Vars.maps.all()) {
             String raw = "[red][server]: [white]" + args[0];
             Groups.player.each(mindustry.gen.Player::admin, a -> a.sendMessage(raw));
             arc.util.Log.info("[Server] " + args[0]);
+        });
+        handler.register("altsay", "<text...>", "Альтернативный say, например для диалога двух администраторов.", args -> {
+            String tmpString = new String(); for(String TmpString : args) { tmpString += TmpString;}
+            String raw = "[red][server]: [white]" + tmpString;
+            Groups.player.each(a -> a.sendMessage(raw));
+            arc.util.Log.info("[AltServer] " + raw);
         });
     }
 }

@@ -31,7 +31,9 @@ public final class msuiAdminSystem {
 
     private final Map<String, String> selectedTargets =
         new HashMap<String, String>();
-
+    private final Map<String, String> selectedConfigKeys = new HashMap<>();
+    private final Map<String, String> selectedConfigFiles =
+            new HashMap<>();
     public msuiAdminSystem(Momodrek001 plugin) {
         this.plugin = plugin;
     }
@@ -79,7 +81,7 @@ public final class msuiAdminSystem {
             .append("pad: 6\n")
             .append("}\n")
             .append("table{\n")
-            .append("background: white\n")
+            .append("background: button\n")
             .append("image{\n")
             .append("region: \"").append(texture).append("\"\n")
             .append("size: 256\n")
@@ -153,7 +155,7 @@ public final class msuiAdminSystem {
 
         StringBuilder body = beginMenu(
             "MOMODREK001",
-            ru ? "ПАНЕЛЬ АДМИНИСТРИРОВАНИЯ" : "ADMINISTRATION PANEL"
+            ru ? "Панель Администратирования" : "ADMINISTRATION PANEL"
         );
 
         appendButton(body,
@@ -176,6 +178,13 @@ public final class msuiAdminSystem {
             58,
             "flatBordert"
         );
+        appendButton(
+                body,
+                ru ? "Конфигурация" : "Configuration",
+                "config_editor",
+                48,
+                "flatBordert"
+        );
 
         open(
             player,
@@ -183,7 +192,96 @@ public final class msuiAdminSystem {
             finishMenu(body)
         );
     }
+    private void showConfigEditor(Player player) {
+        boolean ru = russian(player);
 
+        StringBuilder body = beginMenu(
+                ru ? "РЕДАКТОР КОНФИГУРАЦИИ" : "CONFIGURATION EDITOR",
+                ru ? "Выберите файл для редактирования" : "Select configuration file"
+        );
+
+        body.append("pane{\n")
+                .append("height: 180\n")
+                .append("fillX: true\n")
+                .append("defaults{\n")
+                .append("pad: 5\n")
+                .append("}\n");
+
+        appendButton(
+                body,
+                "admins.json",
+                "edit_admins",
+                55,
+                "flatBordert"
+        );
+
+        appendButton(
+                body,
+                "ConfigObject.json",
+                "edit_config",
+                55,
+                "flatBordert"
+        );
+
+        body.append("}\nrow\n");
+
+        appendButton(
+                body,
+                ru ? "← Назад" : "← Back",
+                "back",
+                48,
+                "grayt"
+        );
+
+        open(
+                player,
+                ru ? "Конфигурация" : "Configuration",
+                finishMenu(body)
+        );
+    }
+    private void showConfigEntryEditor(Player player, String config, String key) {
+        boolean ru = russian(player);
+
+        StringBuilder body = beginMenu(
+                ru ? "ИЗМЕНЕНИЕ ПАРАМЕТРА" : "EDIT CONFIGURATION",
+                (ru ? "Ключ: " : "Key: ") + key
+        );
+
+        String currentValue = LoadJSONConfig.GetConfigEntry(config, key);
+
+        body.append("pane{\n")
+                .append("height: 180\n")
+                .append("fillX: true\n")
+                .append("defaults{\n")
+                .append("pad: 5\n")
+                .append("}\n");
+
+        appendLabel(body, "[accent]" + (ru ? "Новое значение" : "New value"));
+
+        body.append("field{\n")
+                .append("id: config_value\n")
+                .append("text: \"").append(safeDslText(currentValue)).append("\"\n")
+                .append("growX: true\n")
+                .append("}\n");
+
+        body.append("}\nrow\n");
+
+        appendButton(
+                body,
+                ru ? "Сохранить" : "Save",
+                config.equals("admins") ? "save_admins" : "save_config",
+                52,
+                "flatBordert"
+        );
+
+        appendButton(body, ru ? "← Назад" : "← Back", "back_config", 48, "grayt");
+
+        open(
+                player,
+                ru ? "Редактор параметров" : "Parameter editor",
+                finishMenu(body)
+        );
+    }
     private void showPlayers(Player player) {
         boolean ru = russian(player);
         List<String> uuids = new ArrayList<String>();
@@ -238,6 +336,67 @@ public final class msuiAdminSystem {
         );
     }
 
+    private void changePrefix(String uuid, String prefix) {
+        if(prefix.isEmpty()) return;
+        Player player = null;
+        for (Player playerInFor : Groups.player) {
+            if (playerInFor != null && playerInFor.uuid().equals(uuid)) {
+                player = playerInFor;
+            }
+        }
+        if(player == null) return;
+        Log.info("Name before: @", player.name);
+        Log.info("Stored prefix: @", LoadJSONConfig.DataStorePrefix.get(uuid));
+        player.name = player.name.substring((LoadJSONConfig.DataStorePrefix.containsKey(uuid) ? (LoadJSONConfig.DataStorePrefix.get(uuid).isEmpty() ? 0 : LoadJSONConfig.DataStorePrefix.get(uuid).length() + 2) : 0));
+        LoadJSONConfig.AddPrefixPlayer(uuid, prefix);
+        player.name = "[" + prefix + "] [white]" + player.name;
+        Log.info("Name after: @", player.name);
+    }
+    private void changePrefixPlayer(Player moderator) {
+        if (!authorized(moderator)) return;
+
+        String uuid = selectedTargets.get(moderator.uuid());
+
+        if (uuid == null || findOnline(uuid) == null) {
+            moderator.sendMessage("[scarlet]Игрок не найден.");
+            showPlayers(moderator);
+            return;
+        }
+
+        boolean ru = russian(moderator);
+
+        StringBuilder body = beginMenu(
+                ru ? "ИЗМЕНИТЬ ПРЕФИКС" : "CHANGE PREFIX",
+                ru ? "Введите новый префикс игрока" : "Enter the player's new prefix"
+        );
+
+        body.append("field{\n")
+                .append("id: prefix\n")
+                .append("growX: true\n")
+                .append("}\nrow\n");
+
+        appendButton(
+                body,
+                ru ? "Сохранить префикс" : "Save prefix",
+                "set_prefix",
+                50,
+                "flatBordert"
+        );
+
+        appendButton(
+                body,
+                ru ? "← Назад" : "← Back",
+                "back_prefix",
+                48,
+                "grayt"
+        );
+
+        open(
+                moderator,
+                ru ? "Префикс игрока" : "Player prefix",
+                finishMenu(body)
+        );
+    }
     private void showTargetActions(Player player, String uuid) {
         Player target = findOnline(uuid);
 
@@ -279,7 +438,7 @@ public final class msuiAdminSystem {
         appendButton(body, ru ? "Перенаправить на локальный сервер" : "Redirect to local server", "redirect", 48, "grayt");
         appendButton(body, ru ? "Переключить статус администратора" : "Toggle administrator", "admin", 48, "grayt");
         appendButton(body, ru ? "Теневой бан" : "Shadow ban", "shadow", 48, "flatBordert");
-
+        appendButton(body, ru ? "Сменить префикс игрока" : "Change player's prefix", "changePrefix", 48, "flatBordert");
         body.append("}\nrow\n");
         appendButton(body, ru ? "← К списку игроков" : "← Player list", "back_players", 48, "grayt");
 
@@ -439,15 +598,162 @@ public final class msuiAdminSystem {
             case "shadow":
                 executePlayerAction(player, action);
                 break;
+            case "changePrefix":
+                changePrefixPlayer(player);
+                break;
+
+            case "set_prefix": {
+                String uuid = selectedTargets.get(player.uuid());
+
+                if (uuid == null || findOnline(uuid) == null) {
+                    player.sendMessage("[scarlet]Игрок больше не в сети.");
+                    showPlayers(player);
+                    break;
+                }
+
+                String prefix = result.getString("prefix", "").trim();
+
+                if (prefix.length() > 64) {
+                    player.sendMessage("[scarlet]Префикс слишком длинный. Максимум 64 символа.");
+                    changePrefixPlayer(player);
+                    break;
+                }
+
+                changePrefix(uuid, prefix);
+
+                player.sendMessage(
+                        prefix.isEmpty()
+                                ? "[green]Префикс снят."
+                                : "[green]Префикс изменён: " + prefix
+                );
+
+                showTargetActions(player, uuid);
+                break;
+            }
+
+            case "back_prefix": {
+                String uuid = selectedTargets.get(player.uuid());
+
+                if (uuid != null) {
+                    showTargetActions(player, uuid);
+                } else {
+                    showPlayers(player);
+                }
+                break;
+            }
+            case "config_editor":
+                showConfigEditor(player);
+                break;
+            case "edit_admins":
+                showConfigKeys(player, "admins");
+                break;
+
+            case "edit_config":
+                showConfigKeys(player, "config");
+                break;
+            case "back_config": {
+                String config = selectedConfigFiles.get(player.uuid());
+
+                if (config != null) {
+                    showConfigKeys(player, config);
+                } else {
+                    showConfigEditor(player);
+                }
+
+                break;
+            }
+
+            case "save_admins":
+            case "save_config": {
+                String value = result.getString("config_value", "");
+
+                boolean admins = result.is("save_admins");
+
+                String config = admins ? "admins" : "config";
+                String key = selectedConfigKeys.get(player.uuid());
+
+                if (key == null) {
+                    player.sendMessage("[scarlet]Параметр не выбран.");
+                    showConfigEditor(player);
+                    break;
+                }
+
+                LoadJSONConfig.SaveConfigEntry(config, key, value);
+
+                player.sendMessage("[green]Значение сохранено.");
+
+                showConfigEntryEditor(player, config, key);
+                break;
+            }
 
             default:
-                if (action.startsWith("select_")) {
+                if (action.startsWith("select_config_")) {
+                    String config = selectedConfigFiles.get(player.uuid());
+
+                    if (config == null) {
+                        showConfigEditor(player);
+                        break;
+                    }
+
+                    String key = action.substring("select_config_".length());
+
+                    selectedConfigKeys.put(player.uuid(), key);
+
+                    showConfigEntryEditor(player, config, key);
+
+                } else if (action.startsWith("select_")) {
                     selectPlayer(player, action.substring("select_".length()));
                 }
+
                 break;
         }
     }
+    private void showConfigKeys(Player player, String config) {
+        boolean ru = russian(player);
 
+        selectedConfigFiles.put(player.uuid(), config);
+
+        String[] keys = config.equals("admins")
+                ? new String[]{"rootAdmins", "admins", "moders", "reserve", "ip"}
+                : LoadJSONConfig.GetConfigKeys();
+
+        StringBuilder body = beginMenu(
+                ru ? "ВЫБОР ПАРАМЕТРА" : "SELECT PARAMETER",
+                ru ? "Выберите параметр для изменения" : "Select parameter to edit"
+        );
+
+        body.append("pane{\n")
+                .append("height: 350\n")
+                .append("fillX: true\n")
+                .append("defaults{\n")
+                .append("pad: 4\n")
+                .append("}\n");
+
+        for (String key : keys) {
+            appendButton(
+                    body,
+                    key,
+                    "select_config_" + key,
+                    45,
+                    "flatBordert"
+            );
+        }
+        Log.info("[MSUI DEBUG] showConfigKeys called");
+        Log.info("[MSUI DEBUG] Config: @", config);
+        Log.info("[MSUI DEBUG] Keys count: @", keys.length);
+
+        body.append("}\nrow\n");
+
+        appendButton(
+                body,
+                ru ? "← Назад" : "← Back",
+                "config_editor",
+                48,
+                "grayt"
+        );
+
+        open(player, ru ? "Параметры" : "Parameters", finishMenu(body));
+    }
     private void selectPlayer(Player moderator, String rawIndex) {
         try {
             int index = Integer.parseInt(rawIndex);
@@ -572,8 +878,7 @@ public final class msuiAdminSystem {
                 break;
 
             case "shadow":
-                LoadJSONConfig.AddPlayerInShadowBan(uuid);
-                LoadJSONConfig.SaveShadowBansList();
+                LoadJSONConfig.AddMutedPlayer(uuid);
                 break;
 
             default:
